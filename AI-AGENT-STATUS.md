@@ -8,24 +8,25 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-nl
 - **Description:** SigmaOS SigmaOS-nl component
-- **Implementation:** Rust crate — 2 source file(s), ~484 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~1361 LOC
 - **Language:** rust · **Maturity:** Scaffold
 - **Tests:** `tests/` present · **CI workflows:** 2
 - **Last commit:** chore: scaffold SigmaOS-nl component (2026-12-09)
-- **Working tree:** clean
+- **Working tree:** 5 uncommitted change(s)
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-nl.git
 - **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
-- **Interconnect:** **MISSING** `tools-sigmaos.sh`
+- **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** component
 - **Depends on:** —
 
 ## AI agent rules for future development
 
-Inspired by: SigmaOS fleet conventions (distro-grade engineering discipline)
+SigmaOS engineering baseline: SigmaOS engineering conventions.
+
 Fleet-wide rules (apply to every change in this repo):
 
 - SigmaOS-native code and docs only — no upstream project references;
