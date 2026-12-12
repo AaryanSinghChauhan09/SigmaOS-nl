@@ -11,6 +11,10 @@ keywords = ["sigmaos", "os", "systems"]
 categories = ["os"]
 publish = false
 
+[[bin]]
+name = "nl"
+path = "src/main.rs"
+
 [lib]
 name = "sigmaos_nl_lib"
 path = "src/lib.rs"

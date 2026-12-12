@@ -38,19 +38,71 @@ struct LongOpt {
 }
 
 const LONG_OPTS: &[LongOpt] = &[
-    LongOpt { name: "body-numbering", has_arg: true, val: 'b' },
-    LongOpt { name: "section-delimiter", has_arg: true, val: 'd' },
-    LongOpt { name: "footer-numbering", has_arg: true, val: 'f' },
-    LongOpt { name: "header-numbering", has_arg: true, val: 'h' },
-    LongOpt { name: "line-increment", has_arg: true, val: 'i' },
-    LongOpt { name: "join-blank-lines", has_arg: true, val: 'l' },
-    LongOpt { name: "number-format", has_arg: true, val: 'n' },
-    LongOpt { name: "no-renumber", has_arg: false, val: 'p' },
-    LongOpt { name: "number-separator", has_arg: true, val: 's' },
-    LongOpt { name: "starting-line-number", has_arg: true, val: 'v' },
-    LongOpt { name: "number-width", has_arg: true, val: 'w' },
-    LongOpt { name: "help", has_arg: false, val: 0 as char },
-    LongOpt { name: "version", has_arg: false, val: 1 as char },
+    LongOpt {
+        name: "body-numbering",
+        has_arg: true,
+        val: 'b',
+    },
+    LongOpt {
+        name: "section-delimiter",
+        has_arg: true,
+        val: 'd',
+    },
+    LongOpt {
+        name: "footer-numbering",
+        has_arg: true,
+        val: 'f',
+    },
+    LongOpt {
+        name: "header-numbering",
+        has_arg: true,
+        val: 'h',
+    },
+    LongOpt {
+        name: "line-increment",
+        has_arg: true,
+        val: 'i',
+    },
+    LongOpt {
+        name: "join-blank-lines",
+        has_arg: true,
+        val: 'l',
+    },
+    LongOpt {
+        name: "number-format",
+        has_arg: true,
+        val: 'n',
+    },
+    LongOpt {
+        name: "no-renumber",
+        has_arg: false,
+        val: 'p',
+    },
+    LongOpt {
+        name: "number-separator",
+        has_arg: true,
+        val: 's',
+    },
+    LongOpt {
+        name: "starting-line-number",
+        has_arg: true,
+        val: 'v',
+    },
+    LongOpt {
+        name: "number-width",
+        has_arg: true,
+        val: 'w',
+    },
+    LongOpt {
+        name: "help",
+        has_arg: false,
+        val: 0 as char,
+    },
+    LongOpt {
+        name: "version",
+        has_arg: false,
+        val: 1 as char,
+    },
 ];
 
 fn prog_name(argv0: &str) -> &str {
@@ -101,13 +153,7 @@ fn parse_num(s: &str) -> Result<i64, &'static str> {
     Ok(signed as i64)
 }
 
-fn num_opt(
-    prog: &str,
-    what: &str,
-    arg: &str,
-    min: i64,
-    max: i64,
-) -> i64 {
+fn num_opt(prog: &str, what: &str, arg: &str, min: i64, max: i64) -> i64 {
     match parse_num(arg) {
         Ok(v) => {
             if v < min || v > max {
@@ -127,10 +173,7 @@ fn num_opt(
             std::process::exit(1);
         }
         Err(_) => {
-            eprintln!(
-                "{}: invalid {}: \u{2018}{}\u{2019}",
-                prog, what, arg
-            );
+            eprintln!("{}: invalid {}: \u{2018}{}\u{2019}", prog, what, arg);
             std::process::exit(1);
         }
     }
@@ -177,7 +220,10 @@ fn resolve_long(name: &str) -> Result<&'static LongOpt, String> {
     if let Some(o) = LONG_OPTS.iter().find(|o| o.name == name) {
         return Ok(o);
     }
-    let matches: Vec<&LongOpt> = LONG_OPTS.iter().filter(|o| o.name.starts_with(name)).collect();
+    let matches: Vec<&LongOpt> = LONG_OPTS
+        .iter()
+        .filter(|o| o.name.starts_with(name))
+        .collect();
     match matches.len() {
         1 => Ok(matches[0]),
         0 => Err(format!("unrecognized option '--{}'", name)),
@@ -212,8 +258,7 @@ fn main() {
             i += 1;
             continue;
         }
-        if arg.starts_with("--") {
-            let body = &arg[2..];
+        if let Some(body) = arg.strip_prefix("--") {
             let (name, inline) = match body.find('=') {
                 Some(p) => (&body[..p], Some(body[p + 1..].to_string())),
                 None => (body, None),
@@ -273,10 +318,7 @@ fn main() {
                         i += 1;
                         consumed_next = true;
                         if i >= argv.len() {
-                            eprintln!(
-                                "{}: option requires an argument -- '{}'",
-                                prog, c
-                            );
+                            eprintln!("{}: option requires an argument -- '{}'", prog, c);
                             ok = false;
                             stop = true;
                             break;
@@ -390,8 +432,13 @@ fn apply_opt(opts: &mut NlOpts, c: char, val: &str, prog: &str, ok: &mut bool) {
             }
         },
         's' => opts.separator = val.to_string(),
-        'v' => opts.starting_line_number = num_opt(prog, "starting line number", val, i64::MIN, i64::MAX),
-        'w' => opts.lineno_width = num_opt(prog, "line number field width", val, 1, i64::MAX) as usize,
+        'v' => {
+            opts.starting_line_number =
+                num_opt(prog, "starting line number", val, i64::MIN, i64::MAX)
+        }
+        'w' => {
+            opts.lineno_width = num_opt(prog, "line number field width", val, 1, i64::MAX) as usize
+        }
         _ => {}
     }
 }

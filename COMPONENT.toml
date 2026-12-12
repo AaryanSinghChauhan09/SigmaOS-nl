@@ -1,17 +1,17 @@
 [component]
 name = "SigmaOS-nl"
 tier = 2
-stability = "scaffold"
+stability = "stable"
 language = "rust"
 license = "GPL-3.0-or-later"
-description = "SigmaOS SigmaOS-nl component"
-upstream = []
+description = "nl-compatible line numbering tool (GNU nl-inspired, Rust)"
+upstream = ["inspiration: GNU coreutils nl (Debian coreutils)"]
 
 [contract]
 provides = ["component"]
 depends_on = []
 
 [maturity]
-status = "Scaffold"
-test_evidence = "Compiles and passes AAA unit tests"
-next_milestone = "Hardware and runtime integration"
+status = "Implemented"
+test_evidence = "13 integration tests; 0 diffs vs GNU nl across 1100+ fuzz cases"
+next_milestone = "none"

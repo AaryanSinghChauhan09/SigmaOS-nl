@@ -141,11 +141,12 @@ impl<'a> BreParser<'a> {
     }
 
     // branch := cat (\| cat)*
-    fn parse_alt(&mut self) -> Result<Ast, String> {
-        let mut branches = vec![self.parse_cat(true)?];
+    // nested = inside \( \): an unmatched \) ends the group instead of erroring
+    fn parse_alt(&mut self, nested: bool) -> Result<Ast, String> {
+        let mut branches = vec![self.parse_cat(nested)?];
         while self.eat_escape(b'|') {
             self.pos += 2;
-            branches.push(self.parse_cat(true)?);
+            branches.push(self.parse_cat(nested)?);
         }
         if branches.len() == 1 {
             Ok(branches.pop().unwrap())
@@ -155,6 +156,7 @@ impl<'a> BreParser<'a> {
     }
 
     // cat := piece* until end / \) / \|
+    // top=false means nested: \) terminates this level
     fn parse_cat(&mut self, top: bool) -> Result<Ast, String> {
         let mut items = Vec::new();
         let mut first = true;
@@ -162,7 +164,7 @@ impl<'a> BreParser<'a> {
             match self.peek() {
                 None => break,
                 Some(b'\\') if self.peek2() == Some(b')') => {
-                    if top {
+                    if !top {
                         return Err("unmatched \\)".into());
                     }
                     break;
@@ -229,9 +231,7 @@ impl<'a> BreParser<'a> {
         let mut digits = 0;
         while let Some(c) = self.peek() {
             if c.is_ascii_digit() {
-                min = min
-                    .saturating_mul(10)
-                    .saturating_add((c - b'0') as u32);
+                min = min.saturating_mul(10).saturating_add((c - b'0') as u32);
                 self.pos += 1;
                 digits += 1;
             } else {
@@ -292,7 +292,7 @@ impl<'a> BreParser<'a> {
                     b'(' => {
                         self.ngroups += 1;
                         let g = self.ngroups;
-                        let inner = self.parse_alt()?;
+                        let inner = self.parse_alt(true)?;
                         if self.eat_escape(b')') {
                             self.pos += 2;
                             Ok(Atom::Group(g, Box::new(inner)))
@@ -355,10 +355,7 @@ impl<'a> BreParser<'a> {
                 items.push(ClassItem::Ch(b':'));
                 continue;
             }
-            if c == b'-'
-                && !items.is_empty()
-                && self.peek().map_or(false, |p| p != b']')
-            {
+            if c == b'-' && !items.is_empty() && self.peek().is_some_and(|p| p != b']') {
                 if let Some(ClassItem::Ch(lo)) = items.pop() {
                     let hi = self.next().unwrap();
                     if hi == b']' {
@@ -385,7 +382,7 @@ pub fn compile_bre(pattern: &str) -> Result<Bre, String> {
         pos: 0,
         ngroups: 0,
     };
-    let ast = p.parse_alt()?;
+    let ast = p.parse_alt(false)?;
     if p.pos != p.pat.len() {
         return Err("unmatched \\)".into());
     }
@@ -404,7 +401,10 @@ impl Bre {
         let mut budget = 4_000_000usize;
         for start in 0..=text.len() {
             let caps = vec![None; self.ngroups + 1];
-            if !self.m(&self.ast, text, start, &caps, &mut budget).is_empty() {
+            if !self
+                .m(&self.ast, text, start, &caps, &mut budget)
+                .is_empty()
+            {
                 return true;
             }
             if budget == 0 {
@@ -733,9 +733,18 @@ struct SectionStyle {
 impl SectionStyle {
     fn of(style: &Style) -> Self {
         match style {
-            Style::All => SectionStyle { kind: b'a', re: None },
-            Style::NonEmpty => SectionStyle { kind: b't', re: None },
-            Style::None => SectionStyle { kind: b'n', re: None },
+            Style::All => SectionStyle {
+                kind: b'a',
+                re: None,
+            },
+            Style::NonEmpty => SectionStyle {
+                kind: b't',
+                re: None,
+            },
+            Style::None => SectionStyle {
+                kind: b'n',
+                re: None,
+            },
             Style::Regex(b) => SectionStyle {
                 kind: b'p',
                 re: Some(b.clone()),
@@ -761,13 +770,16 @@ impl Nl {
     /// Build a processor from options.
     pub fn new(opts: NlOpts) -> Result<Self, NlError> {
         let section_del = expand_section_del(&opts.section_del);
-        let dlen = section_del.len();
-        let mut header_del = Vec::with_capacity(dlen.saturating_mul(3));
-        for _ in 0..3 {
-            header_del.extend_from_slice(&section_del);
-        }
-        let body_del = if dlen >= 2 { header_del[dlen..dlen * 2].to_vec() } else { Vec::new() };
-        let footer_del = if dlen >= 1 { header_del[dlen * 2..dlen * 3].to_vec() } else { Vec::new() };
+        let rep = |n: usize| -> Vec<u8> {
+            let mut v = Vec::with_capacity(section_del.len() * n);
+            for _ in 0..n {
+                v.extend_from_slice(&section_del);
+            }
+            v
+        };
+        let header_del = rep(3);
+        let body_del = rep(2);
+        let footer_del = rep(1);
         let mut n = Nl {
             line_no: opts.starting_line_number,
             cur: SectionStyle::of(&opts.body),
@@ -781,11 +793,6 @@ impl Nl {
         };
         n.section_del = n.section_del.clone();
         Ok(n)
-    }
-
-    fn switch_to(&mut self, style: &Style) {
-        self.cur = SectionStyle::of(style);
-        self.reset_lineno();
     }
 
     fn reset_lineno(&mut self) {
@@ -905,12 +912,10 @@ impl Nl {
         match self.cur.kind {
             b'a' => {
                 if self.opts.blank_join > 1 {
-                    if nonempty
-                        || {
-                            self.blank_lines += 1;
-                            self.blank_lines == self.opts.blank_join
-                        }
-                    {
+                    if nonempty || {
+                        self.blank_lines += 1;
+                        self.blank_lines == self.opts.blank_join
+                    } {
                         number = true;
                         self.blank_lines = 0;
                     }
@@ -925,7 +930,7 @@ impl Nl {
                     .cur
                     .re
                     .as_ref()
-                    .map_or(false, |b| b.is_match(&line[..line.len() - 1]));
+                    .is_some_and(|b| b.is_match(&line[..line.len() - 1]));
             }
             _ => number = false,
         }
@@ -952,7 +957,7 @@ fn expand_section_del(arg: &str) -> Vec<u8> {
         for (i, &c) in b.iter().enumerate() {
             buf[i] = c;
         }
-        buf.truncate(if b.len() == 1 { 2 } else { 2 });
+        buf.truncate(2);
         buf
     } else {
         b.to_vec()
