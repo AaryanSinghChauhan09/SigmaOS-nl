@@ -1,5 +1,4 @@
 use sigmaos_nl_lib::{compile_bre, Nl, NlOpts, NumFmt, Style};
-use std::io::Write;
 
 fn run(input: &[u8], configure: impl Fn(&mut NlOpts)) -> Vec<u8> {
     let mut opts = NlOpts::default();
@@ -111,8 +110,10 @@ fn empty_input_produces_nothing() {
 #[test]
 fn stdin_marker_via_process() {
     // '-' is handled in main; library just processes bytes
-    let mut opts = NlOpts::default();
-    opts.separator = String::new();
+    let opts = NlOpts {
+        separator: String::new(),
+        ..Default::default()
+    };
     let mut nl = Nl::new(opts).unwrap();
     let mut out = Vec::new();
     nl.process(b"x\n", &mut out).unwrap();

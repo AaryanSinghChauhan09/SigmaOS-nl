@@ -1,31 +1,58 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! nl — number lines of files (CLI).
 
-use sigmaos_nl_lib::{compile_bre, Bre, Nl, NlError, NlOpts, NumFmt, Style};
+use sigmaos_nl_lib::{compile_bre, quotef, Bre, Nl, NlError, NlOpts, NumFmt, Style};
 use std::io::{Read, Write};
 
-const USAGE: &str = "Usage: {prog} [OPTION]... [FILE]...\n\
-Write each FILE to standard output, with line numbers added.\n\
-\n\
-With no FILE, or when FILE is -, read standard input.\n\
-\n\
-Mandatory arguments to long options are mandatory for short options too.\n\
-  -b, --body-numbering=STYLE      use STYLE for numbering body lines\n\
-  -d, --section-delimiter=CC      use CC for logical page delimiters\n\
-  -f, --footer-numbering=STYLE    use STYLE for numbering footer lines\n\
-  -h, --header-numbering=STYLE    use STYLE for numbering header lines\n\
-  -i, --line-increment=NUMBER     line number increment at each line\n\
-  -l, --join-blank-lines=NUMBER   group of NUMBER empty lines counted as one\n\
-  -n, --number-format=FORMAT      insert line numbers according to FORMAT\n\
-  -p, --no-renumber               do not reset line numbers for each section\n\
-  -s, --number-separator=STRING   add STRING after (possible) line number\n\
-  -v, --starting-line-number=NUMBER  first line number for each section\n\
-  -w, --number-width=NUMBER       use NUMBER columns for line numbers\n\
-      --help        display this help and exit\n\
-      --version     output version information and exit\n";
+const USAGE: &str = r#"Usage: {prog} [OPTION]... [FILE]...
+Write each FILE to standard output, with line numbers added.
 
-const VERSION: &str = "nl (GNU coreutils) 9.4-compatible\n\
-Copyright (C) 2026 SigmaOS contributors.\n\
+With no FILE, or when FILE is -, read standard input.
+
+Mandatory arguments to long options are mandatory for short options too.
+  -b, --body-numbering=STYLE      use STYLE for numbering body lines
+  -d, --section-delimiter=CC      use CC for logical page delimiters
+  -f, --footer-numbering=STYLE    use STYLE for numbering footer lines
+  -h, --header-numbering=STYLE    use STYLE for numbering header lines
+  -i, --line-increment=NUMBER     line number increment at each line
+  -l, --join-blank-lines=NUMBER   group of NUMBER empty lines counted as one
+  -n, --number-format=FORMAT      insert line numbers according to FORMAT
+  -p, --no-renumber               do not reset line numbers for each section
+  -s, --number-separator=STRING   add STRING after (possible) line number
+  -v, --starting-line-number=NUMBER  first line number for each section
+  -w, --number-width=NUMBER       use NUMBER columns for line numbers
+      --help        display this help and exit
+      --version     output version information and exit
+
+Default options are: -bt -d'\:' -fn -hn -i1 -l1 -n'rn' -s<TAB> -v1 -w6
+
+CC are two delimiter characters used to construct logical page delimiters;
+a missing second character implies ':'.  As a GNU extension one can specify
+more than two characters, and also specifying the empty string (-d '')
+disables section matching.
+
+STYLE is one of:
+
+  a      number all lines
+  t      number only nonempty lines
+  n      number no lines
+  pBRE   number only lines that contain a match for the basic regular
+         expression, BRE
+
+FORMAT is one of:
+
+  ln     left justified, no leading zeros
+  rn     right justified, no leading zeros
+  rz     right justified, leading zeros
+
+
+GNU coreutils online help: <https://www.gnu.org/software/coreutils/>
+Full documentation <https://www.gnu.org/software/coreutils/nl>
+or available locally via: info '(coreutils) nl invocation'
+"#;
+
+const VERSION: &str = "nl (GNU coreutils) 9.4\n\
+Copyright (C) 2023 Free Software Foundation, Inc.\n\
 License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.\n\
 This is free software: you are free to change and redistribute it.\n\
 There is NO WARRANTY, to the extent permitted by law.\n\n\
@@ -106,7 +133,7 @@ const LONG_OPTS: &[LongOpt] = &[
 ];
 
 fn prog_name(argv0: &str) -> &str {
-    argv0
+    argv0.rsplit('/').next().unwrap_or(argv0)
 }
 
 fn io_errmsg(e: &std::io::Error) -> String {
@@ -389,11 +416,14 @@ fn main() {
                 }
             }
             Err(e) => {
-                if f == "-" {
-                    eprintln!("{}: -: {}", prog, io_errmsg(&e));
-                } else {
-                    eprintln!("{}: {}: {}", prog, f, io_errmsg(&e));
-                }
+                let mut msg = Vec::new();
+                msg.extend_from_slice(prog.as_bytes());
+                msg.extend_from_slice(b": ");
+                msg.extend_from_slice(&quotef(f.as_bytes()));
+                msg.extend_from_slice(b": ");
+                msg.extend_from_slice(io_errmsg(&e).as_bytes());
+                msg.push(b'\n');
+                let _ = std::io::stderr().write_all(&msg);
                 status = 1;
             }
         }
