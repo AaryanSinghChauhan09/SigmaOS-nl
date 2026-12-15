@@ -119,3 +119,196 @@ fn stdin_marker_via_process() {
     nl.process(b"x\n", &mut out).unwrap();
     assert_eq!(out, b"     1x\n");
 }
+
+// ---------------------------------------------------------------------------
+// Binary-level differential tests vs GNU nl
+// ---------------------------------------------------------------------------
+
+use std::io::Write;
+use std::process::Command;
+
+fn nl_shim_dir(gnu: bool) -> std::path::PathBuf {
+    static OURS: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    static GNU: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    let slot = if gnu { &GNU } else { &OURS };
+    slot.get_or_init(|| {
+        let tag = if gnu { "gnu" } else { "sigmaos" };
+        let dir =
+            std::env::temp_dir().join(format!("sigmaos-nl-{tag}-shim-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = dir.join("nl");
+        let _ = std::fs::remove_file(&link);
+        let target = if gnu {
+            "/usr/bin/nl"
+        } else {
+            env!("CARGO_BIN_EXE_nl")
+        };
+        std::os::unix::fs::symlink(target, &link).unwrap();
+        dir
+    })
+    .clone()
+}
+
+fn run_nl(
+    shim: &std::path::Path,
+    cwd: &std::path::Path,
+    args: &[&str],
+    input: &[u8],
+) -> (Option<i32>, Vec<u8>, Vec<u8>) {
+    let mut child = Command::new("nl")
+        .args(args)
+        .current_dir(cwd)
+        .env("PATH", format!("{}:/usr/bin:/bin", shim.display()))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input);
+    }
+    let out = child.wait_with_output().unwrap();
+    (out.status.code(), out.stdout, out.stderr)
+}
+
+#[test]
+fn binary_matches_gnu_matrix() {
+    let cwd = std::env::temp_dir();
+    let long_line = b"a".repeat(100);
+    let inputs: &[&[u8]] = &[
+        b"",
+        b"hello\nworld\n",
+        b"\n\n\nfoo\n\nbar\n",
+        b"\x0c\nheader1\nheader2\n\x0c\nbody1\n\x0c\nfooter1\nfooter2\n",
+        b"\x0c:header\nline\n\x0c:body\nmore\n\x0c:foot\nx\n",
+        long_line.as_slice(),
+        &[0x01u8, 0x02, b'a', b'\n', 0x7f, b'b', b'\n'],
+        b"no trailing newline",
+        b"\x0c\x0c\x0c\n",
+        b"\x0c##h\nx\n\x0c##b\ny\n\x0c##f\nz\n",
+        b"line\n\n\n\n\n\n\n\nnext\n",
+        b"\xff\xfe binary \x80\nplain\n",
+    ];
+    let cases: &[&[&str]] = &[
+        &[],
+        &["-b", "a"],
+        &["-b", "t"],
+        &["-b", "n"],
+        &["-b", "p."],
+        &["-b", "p[aeiou]"],
+        &["-bt"],
+        &["-bp", "x"],
+        &["-h", "a"],
+        &["-f", "a"],
+        &["-d", ":"],
+        &["-d", "\\:"],
+        &["-d", "::"],
+        &["-d", ""],
+        &["-i", "2"],
+        &["-i", "10"],
+        &["-l", "2"],
+        &["-l", "5"],
+        &["-n", "ln"],
+        &["-n", "rn"],
+        &["-n", "rz"],
+        &["-p"],
+        &["-s", ""],
+        &["-s", "-"],
+        &["-s", "@@"],
+        &["-v", "5"],
+        &["-v", "100"],
+        &["-w", "3"],
+        &["-w", "10"],
+        &["-w", "1"],
+        &[
+            "-ba", "-ha", "-fa", "-i3", "-l2", "-nrz", "-v7", "-w2", "-s", "|",
+        ],
+        &["--body-numbering=all"],
+        &["--number-format=rz"],
+        &["--section-delimiter=##"],
+        &["--starting-line-number=42"],
+        &["--no-renumber"],
+        &["--join-blank-lines=3"],
+        &["--line-increment=5"],
+        &["--number-separator=>>"],
+        &["--number-width=8"],
+        &["--footer-numbering=t"],
+        &["--header-numbering=n"],
+        &["--help"],
+        &["--version"],
+        &["--bogus"],
+        &["-x"],
+        &["-b"],
+        &["-i"],
+        &["-s"],
+        &["-b", "x"],
+        &["-i", "0"],
+        &["-i", "-1"],
+        &["-l", "0"],
+        &["-w", "0"],
+        &["-v", "x"],
+        &["-n", "xx"],
+        &["-p", "["],
+        &["-h", "p("],
+        &["-w", "99999999999999999999"],
+        &["-i", "99999999999999999999"],
+        &["-d"],
+        &["--", "-"],
+    ];
+    for args in cases {
+        for inp in inputs {
+            let gnu = run_nl(&nl_shim_dir(true), &cwd, args, inp);
+            let ours = run_nl(&nl_shim_dir(false), &cwd, args, inp);
+            assert_eq!(
+                ours,
+                gnu,
+                "nl {args:?} on {:?} differs\ngnu: {:?}\nours: {:?}",
+                String::from_utf8_lossy(&inp[..inp.len().min(40)]),
+                gnu,
+                ours
+            );
+        }
+    }
+}
+
+#[test]
+fn binary_matches_gnu_files_and_quoting() {
+    let base = std::env::temp_dir().join(format!("sigmaos-nl-files-{}", std::process::id()));
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("a"), b"aaa\nbbb\n").unwrap();
+    std::fs::write(base.join("b"), b"ccc\nddd").unwrap(); // no trailing NL
+    std::fs::write(base.join("a b"), b"spaced\n").unwrap();
+    std::fs::write(base.join("}"), b"brace\n").unwrap();
+    for args in [
+        &["a", "b"][..],
+        &["-s", "|", "a", "b"][..],
+        &["nofile", "a"][..],
+        &["a", "nofile", "b"][..],
+        &["-", "a"][..],
+        &["a", "-"][..],
+        &["--", "a", "b"][..],
+        &["a b"][..],
+        &["}"][..],
+        &["{a}"][..],
+        &["~"][..],
+        &["#x"][..],
+        &["a=b"][..],
+        &["a:b"][..],
+        &["[x"][..],
+        &["x]y"][..],
+        &["don't"][..],
+        &["a\tb"][..],
+        &[""][..],
+        &["-d", "::", "a"][..],
+        &["-ba", "a", "b"][..],
+    ] {
+        let gnu = run_nl(&nl_shim_dir(true), &base, args, b"STDIN\n");
+        let ours = run_nl(&nl_shim_dir(false), &base, args, b"STDIN\n");
+        assert_eq!(
+            ours, gnu,
+            "nl {args:?} on files differs\ngnu: {:?}\nours: {:?}",
+            gnu, ours
+        );
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
