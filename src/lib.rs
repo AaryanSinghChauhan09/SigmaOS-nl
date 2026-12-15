@@ -977,6 +977,28 @@ fn expand_section_del(arg: &str) -> Vec<u8> {
 pub fn is_utf8_locale() -> bool {
     static UTF8: OnceLock<bool> = OnceLock::new();
     *UTF8.get_or_init(|| {
+        // gnulib resolves the codeset via setlocale(LC_ALL, "") +
+        // nl_langinfo(CODESET); locale names like "en_IN" carry no
+        // codeset suffix yet resolve to UTF-8 through the locale
+        // archive, so ask `locale charmap` when available and fall
+        // back to the environment otherwise.
+        if let Ok(out) = std::process::Command::new("locale")
+            .arg("charmap")
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+        {
+            if out.status.success() {
+                let cs = String::from_utf8_lossy(&out.stdout).to_ascii_uppercase();
+                let cs = cs.trim();
+                if cs.contains("UTF-8") || cs.contains("UTF8") {
+                    return true;
+                }
+                if !cs.is_empty() {
+                    return false;
+                }
+            }
+        }
         for var in ["LC_ALL", "LC_CTYPE", "LANG"] {
             if let Ok(v) = std::env::var(var) {
                 if v.is_empty() {
