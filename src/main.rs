@@ -66,14 +66,14 @@ struct LongOpt {
 
 const LONG_OPTS: &[LongOpt] = &[
     LongOpt {
+        name: "header-numbering",
+        has_arg: true,
+        val: 'h',
+    },
+    LongOpt {
         name: "body-numbering",
         has_arg: true,
         val: 'b',
-    },
-    LongOpt {
-        name: "section-delimiter",
-        has_arg: true,
-        val: 'd',
     },
     LongOpt {
         name: "footer-numbering",
@@ -81,9 +81,9 @@ const LONG_OPTS: &[LongOpt] = &[
         val: 'f',
     },
     LongOpt {
-        name: "header-numbering",
+        name: "starting-line-number",
         has_arg: true,
-        val: 'h',
+        val: 'v',
     },
     LongOpt {
         name: "line-increment",
@@ -91,19 +91,14 @@ const LONG_OPTS: &[LongOpt] = &[
         val: 'i',
     },
     LongOpt {
-        name: "join-blank-lines",
-        has_arg: true,
-        val: 'l',
-    },
-    LongOpt {
-        name: "number-format",
-        has_arg: true,
-        val: 'n',
-    },
-    LongOpt {
         name: "no-renumber",
         has_arg: false,
         val: 'p',
+    },
+    LongOpt {
+        name: "join-blank-lines",
+        has_arg: true,
+        val: 'l',
     },
     LongOpt {
         name: "number-separator",
@@ -111,14 +106,19 @@ const LONG_OPTS: &[LongOpt] = &[
         val: 's',
     },
     LongOpt {
-        name: "starting-line-number",
-        has_arg: true,
-        val: 'v',
-    },
-    LongOpt {
         name: "number-width",
         has_arg: true,
         val: 'w',
+    },
+    LongOpt {
+        name: "number-format",
+        has_arg: true,
+        val: 'n',
+    },
+    LongOpt {
+        name: "section-delimiter",
+        has_arg: true,
+        val: 'd',
     },
     LongOpt {
         name: "help",
@@ -242,7 +242,7 @@ fn build_style(prog: &str, section: &str, arg: &str, ok: &mut bool) -> Style {
     }
 }
 
-fn resolve_long(name: &str) -> Result<&'static LongOpt, String> {
+fn resolve_long(name: &str, disp: &str) -> Result<&'static LongOpt, String> {
     // exact match
     if let Some(o) = LONG_OPTS.iter().find(|o| o.name == name) {
         return Ok(o);
@@ -253,9 +253,9 @@ fn resolve_long(name: &str) -> Result<&'static LongOpt, String> {
         .collect();
     match matches.len() {
         1 => Ok(matches[0]),
-        0 => Err(format!("unrecognized option '--{}'", name)),
+        0 => Err(format!("unrecognized option '--{}'", disp)),
         _ => {
-            let mut s = format!("option '--{}' is ambiguous; possibilities:", name);
+            let mut s = format!("option '--{}' is ambiguous; possibilities:", disp);
             for m in matches {
                 s.push_str(&format!(" '--{}'", m.name));
             }
@@ -354,7 +354,7 @@ fn main() {
                 Some(p) => (&body[..p], Some(body[p + 1..].to_string())),
                 None => (body, None),
             };
-            match resolve_long(name) {
+            match resolve_long(name, body) {
                 Ok(lo) => {
                     if lo.val == 0 as char {
                         print!("{}", with_translation_line(&USAGE.replace("{prog}", prog)));
@@ -381,6 +381,14 @@ fn main() {
                             }
                         }
                     } else {
+                        if inline.is_some() {
+                            eprintln!(
+                                "{}: option '--{}' doesn't allow an argument",
+                                prog, lo.name
+                            );
+                            ok = false;
+                            break;
+                        }
                         String::new()
                     };
                     apply_opt(&mut opts, lo.val, &val, prog, &mut ok);
