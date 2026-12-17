@@ -22,3 +22,7 @@ cargo fmt --check
 ## Component notes
 
 - SigmaOS SigmaOS-nl component
+
+## Repository Skill
+
+- Read `.agents/skills/sigmaos-nl-maintenance/SKILL.md` before changing code, tests, manifests, or documentation.
