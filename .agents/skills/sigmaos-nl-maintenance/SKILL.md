@@ -1,6 +1,6 @@
 ---
 name: sigmaos-nl-maintenance
-description: Maintain SigmaOS-nl (system): nl-compatible line numbering tool (GNU nl-inspired, Rust)
+description: "Maintain SigmaOS-nl (system): nl-compatible line numbering tool (GNU nl-inspired, Rust)"
 ---
 
 # SigmaOS-nl Maintenance & Parity Skill
