@@ -356,6 +356,11 @@ fn main() {
             };
             match resolve_long(name, body) {
                 Ok(lo) => {
+                    if !lo.has_arg && inline.is_some() {
+                        eprintln!("{}: option '--{}' doesn't allow an argument", prog, lo.name);
+                        ok = false;
+                        break;
+                    }
                     if lo.val == 0 as char {
                         print!("{}", with_translation_line(&USAGE.replace("{prog}", prog)));
                         return;
@@ -382,10 +387,7 @@ fn main() {
                         }
                     } else {
                         if inline.is_some() {
-                            eprintln!(
-                                "{}: option '--{}' doesn't allow an argument",
-                                prog, lo.name
-                            );
+                            eprintln!("{}: option '--{}' doesn't allow an argument", prog, lo.name);
                             ok = false;
                             break;
                         }
