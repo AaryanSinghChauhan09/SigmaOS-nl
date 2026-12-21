@@ -8,7 +8,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-nl
 - **Description:** nl-compatible line numbering tool (GNU nl-inspired, Rust)
-- **Implementation:** Rust crate — 2 source file(s), ~2011 LOC
+- **Implementation:** Rust — 3 source file(s), ~2325 LOC + 1 shell script(s), ~4 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
 - **Last commit:** fix: match GNU getopt_long diagnostics for =arg option forms (2026-12-20)
