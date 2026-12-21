@@ -8,7 +8,7 @@ description = "nl-compatible line numbering tool (GNU nl-inspired, Rust)"
 upstream = ["inspiration: GNU coreutils nl (Debian coreutils)"]
 
 [contract]
-provides = ["component"]
+provides = ["nl", "sigmaos-nl"]
 depends_on = []
 
 [maturity]
