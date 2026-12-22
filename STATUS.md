@@ -15,7 +15,7 @@
 
 ## Contract
 
-- Provides:  component
+- Provides:  `nl`, `sigmaos-nl`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 
