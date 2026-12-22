@@ -6,7 +6,7 @@ nl-compatible line numbering tool (GNU nl-inspired, Rust)
 
 SigmaOS-nl is a SigmaOS component. **Language:** rust · **Tier:** 2 · **Stability:** stable
 
-**Provides:** `component`
+**Provides:** `nl`, `sigmaos-nl`
 
 **Depends on:** (none)
 
