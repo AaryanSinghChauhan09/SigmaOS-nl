@@ -5,7 +5,7 @@ stability = "stable"
 language = "rust"
 license = "GPL-3.0-or-later"
 description = "nl-compatible line numbering tool (GNU nl-inspired, Rust)"
-upstream = ["inspiration: GNU coreutils nl (Debian coreutils)"]
+upstream = ["https://git.savannah.gnu.org/git/coreutils.git"]
 
 [contract]
 provides = ["nl", "sigmaos-nl"]
