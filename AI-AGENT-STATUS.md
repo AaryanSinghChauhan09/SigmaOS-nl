@@ -11,8 +11,8 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust — 3 source file(s), ~2325 LOC + 1 shell script(s), ~4 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs: refresh STATUS.md what's-next + skill maturity + generated snapshots (2026-12-21)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** fix: correct upstream URL in COMPONENT.toml (2026-12-22)
+- **Working tree:** clean
 
 ## Connection status
 
