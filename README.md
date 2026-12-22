@@ -6,7 +6,7 @@ SigmaOS SigmaOS-nl component
 - **Engine:** nl
 - **Tier:** 2
 - **Language:** Rust
-- **Provides:** component
+- **Provides:** `nl`, `sigmaos-nl`
 
 Part of the [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS)
 multi-repository component ecosystem.
