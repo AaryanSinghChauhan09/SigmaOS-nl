@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: nl-compatible line numbering tool
- nl-compatible line numbering tool
+ SigmaOS component: nl-compatible line numbering tool
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
