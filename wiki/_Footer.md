@@ -1,0 +1,1 @@
+**SigmaOS-nl** · [Repository](https://github.com/AaryanSinghChauhan09/SigmaOS-nl) · [Issues](https://github.com/AaryanSinghChauhan09/SigmaOS-nl/issues) · [SigmaOS Wiki](https://github.com/AaryanSinghChauhan09/SigmaOS/wiki)
